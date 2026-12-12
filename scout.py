@@ -127,11 +127,15 @@ def pick(events):
         f"{e['name']} | {e['venue']} | {e['price'] or 'price n/a'} | {e['source']} | {e['about']}"
         for i, e in enumerate(events))
     prompt = f"Profile: {CFG['profile']}\n\nPick at most {CFG['max_picks']} events.\n\n{listing}"
+    env = dict(ENV)
+    if env.get('CLAUDE_CODE_OAUTH_TOKEN'):
+        # the token setup-token prints wraps in the terminal, so a pasted secret can carry a line break
+        env['CLAUDE_CODE_OAUTH_TOKEN'] = re.sub(r'\s', '', env['CLAUDE_CODE_OAUTH_TOKEN'])
     r = subprocess.run(
         ['claude', '-p', prompt, '--model', MODEL, '--system-prompt', PICK_SYSTEM,
          '--json-schema', json.dumps(PICK_SCHEMA), '--output-format', 'json', '--tools', '',
          '--setting-sources', '', '--strict-mcp-config', '--no-session-persistence'],
-        capture_output=True, text=True, timeout=600, cwd=HERE)
+        capture_output=True, text=True, timeout=600, cwd=HERE, env=env)
     out = json.loads(r.stdout or '{}')
     if r.returncode or out.get('is_error') or not isinstance(out.get('structured_output'), dict):
         raise RuntimeError(f"claude exit {r.returncode}: {(out.get('result') or r.stderr or '')[:120]}")
